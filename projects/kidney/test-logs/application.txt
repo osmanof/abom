@@ -1,0 +1,21 @@
+test_infusion_fractional_boundary (test_pipeline.ClinicalTests.test_infusion_fractional_boundary) ... ok
+test_invalid_treatment (test_pipeline.ClinicalTests.test_invalid_treatment) ... ok
+test_kdigo_boundaries (test_pipeline.ClinicalTests.test_kdigo_boundaries) ... ok
+test_pk_analytic_and_mass (test_pipeline.ClinicalTests.test_pk_analytic_and_mass) ... ok
+test_plan_status (test_pipeline.ClinicalTests.test_plan_status) ... ok
+test_units (test_pipeline.ClinicalTests.test_units) ... ok
+test_availability_and_hourly_targets (test_pipeline.PrepareTests.test_availability_and_hourly_targets) ... ok
+test_invented_defaults_blocked (test_pipeline.RequestTests.test_invented_defaults_blocked) ... ok
+test_prescription_rejected (test_pipeline.RequestTests.test_prescription_rejected) ... ok
+test_units_and_mismatch (test_pipeline.RequestTests.test_units_and_mismatch) ... ok
+test_episode_boundary_not_target (test_pipeline.TrainingTests.test_episode_boundary_not_target) ... ok
+test_fixed_seed_rollout_and_auc (test_pipeline.TrainingTests.test_fixed_seed_rollout_and_auc) ... ok
+test_future_age_rejected (test_pipeline.TrainingTests.test_future_age_rejected) ... ok
+test_model_tamper_rejected (test_pipeline.TrainingTests.test_model_tamper_rejected) ... ok
+test_patient_split_and_source (test_pipeline.TrainingTests.test_patient_split_and_source) ... ok
+test_targets_not_forward_filled (test_pipeline.TrainingTests.test_targets_not_forward_filled) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.194s
+
+OK

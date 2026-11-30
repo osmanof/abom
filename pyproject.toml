@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mas-sim"
+version = "0.2.0"
+description = "Isolated step-based multi-agent simulations with Ollama and DeepSeek"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.28,<0.29", "jsonschema>=4.23,<5"]
+
+[project.scripts]
+mas-sim = "mas_sim.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mas_sim*"]
