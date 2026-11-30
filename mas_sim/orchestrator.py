@@ -24,8 +24,12 @@ class Orchestrator:
         model_plan=plan
         if self.validate_plan is not None:
             plan=self.validate_plan(plan,request,context)
-            self.validator.validate(plan)
-        if plan['status']!='execute':return {'plan':plan,'model_plan':model_plan,'results':[]}
+        result = await self.execute(plan)
+        return dict(result, model_plan=model_plan)
+
+    async def execute(self, plan):
+        self.validator.validate(plan)
+        if plan['status']!='execute':return {'plan':plan,'results':[]}
         # Validate the complete plan before any computational action.
         for call in plan['calls']:
             if call['tool'] not in self.tools:raise ValueError('Unknown tool')
@@ -34,4 +38,4 @@ class Orchestrator:
         for call in plan['calls']:
             outputs.append({'tool':call['tool'],'arguments':call['arguments'],
                             'result':await self.tools[call['tool']].call(call['arguments'])})
-        return {'plan':plan,'model_plan':model_plan,'results':outputs}
+        return {'plan':plan,'results':outputs}

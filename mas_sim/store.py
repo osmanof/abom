@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 import contextlib
-import fcntl
+import errno
 import hashlib
 import json
+import os
 import sqlite3
 from pathlib import Path
+
+if os.name == 'nt':
+    import msvcrt
+else:
+    import fcntl
 
 
 def dumps(value) -> str:
@@ -45,15 +51,24 @@ class Store:
         directory = self.path.parent / (self.path.name + '.locks')
         directory.mkdir(exist_ok=True)
         name = hashlib.sha256(run_id.encode()).hexdigest()
-        with (directory / name).open('a') as handle:
+        with (directory / name).open('a+b') as handle:
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
+                if os.name == 'nt':
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise
                 raise ValueError(f"Run is already active: {run_id}") from None
             try:
                 yield
             finally:
-                fcntl.flock(handle, fcntl.LOCK_UN)
+                if os.name == 'nt':
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(handle, fcntl.LOCK_UN)
 
     def get(self, run_id):
         row = self.db.execute('SELECT * FROM runs WHERE id=?', (run_id,)).fetchone()

@@ -9,9 +9,11 @@ import json
 import os
 from pathlib import Path
 import platform
-import resource
 import sys
 import time
+
+if sys.platform != 'win32':
+    import resource
 
 from .engine import Engine, RunConfig
 from .examples.body import build_model, scenarios
@@ -56,15 +58,19 @@ async def execute(args):
         # Include checkpoints and usage even for failed runs.
         results = [dict(store.export(r['id']), status=r['status'], error=r.get('error'))
                    if store.get(r['id']) and r['status'] == 'failed' else r for r in results]
+        peak_rss = None
+        if sys.platform != 'win32':
+            peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            peak_rss /= 1024**2 if sys.platform == 'darwin' else 1024
         metadata = dict(runtime, runs=args.runs, parallel=args.parallel, max_steps=args.steps,
                         seed=args.seed, wall_seconds=time.perf_counter() - start,
                         python_cpu_seconds=time.process_time() - cpu,
-                        python_peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024**2 if sys.platform == 'darwin' else 1024),
+                        python_peak_rss_mib=peak_rss,
                         python=platform.python_version(), platform=platform.platform(),
                         resumed=args.resume)
         payload = {'metadata': metadata, 'results': results}
         temp = out / 'results.json.tmp'
-        temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False))
+        temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
         temp.replace(out / 'results.json')
         write_report(results, metadata, out / 'report.html')
         for r in results:

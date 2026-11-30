@@ -68,8 +68,10 @@ def summarize(states):
 async def simulate(model,patient,treatment,hours,trajectories,seed,store=None,prefix='run'):
     if type(hours) is not int or not 1<=hours<=48 or type(trajectories) is not int or not 1<=trajectories<=1000:
         raise ValueError('Hours 1..48 and trajectories 1..1000 required')
+    schedule = {key: value for key, value in vars(treatment).items()
+                if value is not None or key == 'interval'}
     system=BaseMAS([HeartAgent(),KidneyAgent(model),DrugAgent(treatment)],store,
-                   runtime={'model':model.info['model_sha256'],'residuals':model.info['residual_sha256'],'treatment':vars(treatment),'version':'kidney-v1'})
+                   runtime={'model':model.info['model_sha256'],'residuals':model.info['residual_sha256'],'treatment':schedule,'version':'kidney-v1'})
     jobs=[(f'{prefix}-{i}',initial(patient)) for i in range(trajectories)]
     # Common random numbers reduce sampling noise when comparing two regimens.
     seeds={name:seed_for(seed,str(i)) for i,(name,_) in enumerate(jobs)}

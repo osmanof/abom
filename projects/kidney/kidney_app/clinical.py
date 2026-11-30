@@ -23,14 +23,34 @@ class Patient:
 @dataclass
 class Treatment:
     dose: float
-    interval: float
+    interval: float | None
     duration: float
+    initial_dose: float | None = None
+    initial_duration: float | None = None
+    start: float | None = None
+    count: int | None = None
 
     def __post_init__(self):
-        for v in (self.dose,self.interval,self.duration):
-            if type(v) not in (int,float) or not math.isfinite(v):raise ValueError('Invalid treatment number')
-        if self.dose < 0 or self.interval <= 0 or self.duration <= 0:
-            raise ValueError('Dose must be nonnegative and times must be positive')
+        doses = [self.dose]
+        times = [self.duration]
+        if self.interval is not None:
+            times.append(self.interval)
+        if self.initial_dose is not None:
+            if self.interval is None:
+                raise ValueError('An initial dose requires a repeating schedule')
+            doses.append(self.initial_dose)
+        if self.initial_duration is not None:
+            if self.initial_dose is None:
+                raise ValueError('An initial duration requires an initial dose')
+            times.append(self.initial_duration)
+        if any(type(value) not in (float, int) or not math.isfinite(value) or value < 0 for value in doses):
+            raise ValueError('Doses must be finite and nonnegative')
+        if any(type(value) not in (float, int) or not math.isfinite(value) or value <= 0 for value in times):
+            raise ValueError('Times must be finite and positive')
+        if self.start is not None and (type(self.start) not in (float, int) or not math.isfinite(self.start) or self.start < 0):
+            raise ValueError('Start must be finite and nonnegative')
+        if self.count is not None and (self.interval is None or type(self.count) is not int or self.count < 1):
+            raise ValueError('Count must be a positive integer for a repeating schedule')
 
 
 
@@ -82,25 +102,47 @@ def drug_step(concentration, cl, volume, start, dt, treatment):
     end = start + dt
     interval = treatment.interval
     duration = treatment.duration
-    if dt / interval > 10000:
+    if interval is not None and dt / interval > 10000:
         raise ValueError('Too many infusion boundaries within one simulation step')
 
     times = {start, end}
-    for offset in (0, duration):
-        first = max(0, math.floor((start - offset) / interval))
-        last = math.floor((end - offset) / interval)
-        for n in range(first, last + 1):
-            edge = n * interval + offset
-            if start < edge < end:
-                times.add(edge)
+    scheduled_start = treatment.start
+    if scheduled_start is None:
+        scheduled_start = interval if treatment.initial_dose is not None else 0
+    initial_start = scheduled_start if interval is None else 0
+    initial_dose = treatment.dose if interval is None else treatment.initial_dose
+    initial_duration = treatment.initial_duration or duration
+    initial_end = initial_start + initial_duration
+    if initial_dose is not None:
+        times.update(edge for edge in (initial_start, initial_end) if start < edge < end)
+    if interval is not None:
+        for offset in (scheduled_start, scheduled_start + duration):
+            if offset >= end:
+                continue
+            first = max(0, math.floor((start - offset) / interval))
+            last = math.floor((end - offset) / interval)
+            if treatment.count is not None:
+                last = min(last, treatment.count - 1)
+            for n in range(first, last + 1):
+                edge = n * interval + offset
+                if start < edge < end:
+                    times.add(edge)
 
     auc = 0
     points = sorted(times)
     for a, b in zip(points, points[1:]):
         midpoint = a + (b - a) / 2
-        started = math.floor(midpoint / interval) + 1
-        finished = max(0, math.floor((midpoint - duration) / interval) + 1)
-        rate = (started - finished) * (treatment.dose / duration)
+        rate = 0
+        if initial_dose is not None and initial_start <= midpoint < initial_end:
+            rate += initial_dose / initial_duration
+        if interval is not None:
+            elapsed = midpoint - scheduled_start
+            started = math.floor(elapsed / interval) + 1 if elapsed >= 0 else 0
+            finished = math.floor((elapsed - duration) / interval) + 1 if elapsed >= duration else 0
+            if treatment.count is not None:
+                started = min(started, treatment.count)
+                finished = min(finished, treatment.count)
+            rate += (started - finished) * (treatment.dose / duration)
         concentration, area = pk_step(concentration, cl, volume, rate, b - a)
         auc += area
     return concentration, auc
