@@ -1,8 +1,11 @@
 param(
     [ValidateSet('rules', 'ollama', 'deepseek')]
     [string]$Provider = 'ollama',
-    [int]$Port = 8765
+    [int]$Port = 8765,
+    [switch]$Legacy
 )
+
+$useLegacy = $Legacy -or $PSBoundParameters.ContainsKey('Provider')
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -13,10 +16,22 @@ if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-& $python -m pip show mas-sim kidney-app mcp | Out-Null
+$packages = @('mas-sim', 'kidney-app', 'mcp')
+$project = $PSScriptRoot
+if (-not $useLegacy) {
+    $packages += 'nicegui'
+    $project = "${PSScriptRoot}[ui]"
+}
+
+& $python -m pip show @packages | Out-Null
 if ($LASTEXITCODE -ne 0) {
-    & $python -m pip install -e $projectRoot -e $PSScriptRoot
+    & $python -m pip install -e $projectRoot -e $project
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+if (-not $useLegacy) {
+    & $python -X utf8 -m kidney_app.chat_ui --port $Port
+    exit $LASTEXITCODE
 }
 
 $serverArgs = @(

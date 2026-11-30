@@ -5,8 +5,8 @@
 - [Принятые интерфейсы](docs/framework-api.md)
 - [Отдельный проект и инструкция запуска](projects/kidney/README.md)
 - Чат-интерфейс NiceGUI на macOS и Linux: `sh projects/kidney/run.sh`, затем откройте http://127.0.0.1:8765.
-- На Windows установите зависимости командой `python -m pip install -e . -e "./projects/kidney[ui]"` и запустите `python -m kidney_app.chat_ui`, затем откройте http://127.0.0.1:8766.
-- Исходный интерфейс с графиками во время расчёта запускается на Windows через `.\projects\kidney\run.ps1`, а на macOS и Linux через `sh projects/kidney/run.sh --legacy` после запуска Ollama. Он доступен на http://127.0.0.1:8765.
+- Чат-интерфейс NiceGUI на Windows: `.\projects\kidney\run.ps1`, затем откройте http://127.0.0.1:8765.
+- Исходный интерфейс с графиками во время расчёта запускается на Windows через `.\projects\kidney\run.ps1 -Legacy`, а на macOS и Linux через `sh projects/kidney/run.sh --legacy` после запуска Ollama. Он доступен на http://127.0.0.1:8765.
 
 Приложение обучает CatBoost и использует Ollama Qwen 3.5 4B для разбора запроса. Поставляемая модель обучена на синтетических данных; загрузка MIMIC пока блокируется сетевым таймаутом. Подробности и путь подключения данных — в инструкции приложения.
 
