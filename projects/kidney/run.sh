@@ -2,6 +2,10 @@
 set -eu
 APP_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT_DIR=$(CDPATH= cd -- "$APP_DIR/../.." && pwd)
+if [ "${1:-}" != "--legacy" ]; then
+  exec sh "$APP_DIR/run-chat.sh" --port 8765 "$@"
+fi
+shift
 PYTHON="$ROOT_DIR/.venv/bin/python"
 if [ ! -x "$PYTHON" ]; then
   python3 -m venv "$ROOT_DIR/.venv"
@@ -18,4 +22,4 @@ if ! curl --silent --fail --max-time 3 http://127.0.0.1:11434/api/tags >/dev/nul
   echo 'Модель для оркестратора: ollama pull qwen3.5:4b'
   exit 1
 fi
-exec "$PYTHON" -m kidney_app serve --model models/demo --output runs --port 8765
+exec "$PYTHON" -m kidney_app serve --model models/demo --output runs --port 8765 "$@"
