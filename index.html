@@ -1,0 +1,89 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Почка — лаборатория сценариев</title>
+<style>
+:root{--ink:#183039;--muted:#667d83;--teal:#087f81;--line:#dbe5e5;--paper:#f3f7f7}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,-apple-system,sans-serif}button,input,select,textarea{font:inherit}header{background:#173b43;color:white;padding:24px 5vw;display:flex;justify-content:space-between;align-items:center}.brand{display:flex;align-items:center;gap:14px}.brand svg{width:36px}.brand strong{font-size:22px;letter-spacing:-.5px}.brand small{display:block;color:#b4d0d4}.badge{border:1px solid #79aba8;border-radius:30px;padding:7px 13px;color:#d7efea;font-size:12px}main{max-width:1400px;margin:auto;padding:32px 5vw 60px}.intro{display:flex;justify-content:space-between;gap:30px;align-items:end;margin-bottom:25px}.intro h1{font:38px/1.12 'Times New Roman',serif;margin:0 0 12px}.intro p{color:var(--muted);max-width:700px;margin:0}.layout{display:grid;grid-template-columns:315px 1fr;gap:24px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:24px;box-shadow:0 5px 20px #11373c04}.card h2{font-size:16px;margin:0 0 16px}.label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--teal);margin-bottom:8px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;font-size:12px;color:var(--muted)}input,select{display:block;width:100%;border:1px solid #cbdada;border-radius:7px;padding:8px 10px;color:var(--ink);margin-top:4px;background:white}input:focus,textarea:focus{outline:2px solid #87c9c7;outline-offset:1px}textarea{width:100%;min-height:132px;padding:15px;border:1px solid #cbdada;border-radius:9px;resize:vertical;color:var(--ink)}.controls{display:flex;align-items:end;gap:12px;margin-top:16px}.controls label{max-width:105px}button{cursor:pointer;border:0;border-radius:8px;background:var(--teal);color:white;padding:11px 18px;font-weight:600}button:hover{background:#056b6d}button:disabled{opacity:.55;cursor:wait}.secondary{background:#e7f2f1;color:#1c6669;padding:8px 12px;font-size:12px}.secondary:hover{background:#d5e9e7}.examples{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.note{font-size:12px;color:var(--muted);margin-top:18px}.notice{padding:12px 16px;border-left:3px solid #c69542;background:#fff7e8;color:#715323;border-radius:0 8px 8px 0;margin:20px 0}.model{font-size:12px;line-height:1.7;color:var(--muted)}.model strong{color:var(--ink)}.stack{display:flex;flex-direction:column;gap:20px}.status{font-size:14px;color:var(--teal);padding:12px 0;white-space:pre-wrap}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}.metric{padding:18px;background:#edf5f4;border-radius:10px}.metric b{display:block;font-size:24px;color:#176b6e}.metric span{font-size:12px;color:var(--muted)}.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}.chart{border:1px solid var(--line);border-radius:10px;padding:16px}.chart h3{font-size:13px;margin:0 0 10px}.chart svg{display:block;width:100%;font:11px system-ui;fill:#64777d}.legend{font-size:12px;display:flex;gap:16px;margin:16px 0}.report{white-space:pre-wrap;font-size:14px;color:#405b63}.empty{padding:45px 20px;text-align:center;color:var(--muted)}.empty svg{width:80px;margin-bottom:10px}.hidden{display:none}details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--teal);font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}footer{font-size:12px;color:var(--muted);margin-top:25px}#model-info{overflow-wrap:anywhere}.topline{display:flex;justify-content:space-between;align-items:center;gap:10px}a{color:var(--teal)}@media(max-width:1000px){.layout{grid-template-columns:1fr}.fields{grid-template-columns:repeat(4,1fr)}.intro{display:block}}@media(max-width:620px){main{padding:24px 16px}.card{padding:18px}.fields,.charts{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}.controls{flex-wrap:wrap}.metrics{grid-template-columns:1fr}.badge{display:none}.intro h1{font-size:32px}}
+</style></head><body>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none"><path d="M19 5C5 2 1 18 9 29c4 6 12 5 11-2-1-5-7-5-6-10 0-4 7-5 5-12Z" stroke="#9bd7cc" stroke-width="2"/><path d="M24 9v22m-3-15h9m-9 8h7" stroke="#9bd7cc" stroke-width="2"/></svg><div><strong>Почка</strong><small>Лаборатория сценариев · MAS Sim</small></div></div><span class="badge">Исследовательский прототип</span></header>
+<main><div class="intro"><div><h1>Один запрос. Несколько траекторий.</h1><p>Задайте режим введения ванкомицина. Оркестратор разберёт запрос, запустит вычислительные агенты и соберёт результаты.</p></div></div>
+<div class="layout"><aside class="stack"><section class="card"><div class="label">Исходное состояние</div><h2>Профиль пациента</h2><div class="fields">
+<label>Возраст, лет<input id="age" type="number" min="18" max="100" value="65"></label><label>Масса, кг<input id="weight" type="number" min="30" max="200" value="80"></label>
+<label>Пол<select id="sex"><option value="male">Мужской</option><option value="female">Женский</option></select></label><label>Креатинин, мг/дл<input id="creatinine" type="number" step="0.1" value="1.2"></label>
+<label>Исходный SCr, мг/дл<input id="baseline" type="number" step="0.1" value="1"></label><label>MAP, мм рт. ст.<input id="pressure" type="number" value="75"></label><label>Пульс, уд/мин<input id="pulse" type="number" value="95"></label><label>Ванкомицин, мг/л<input id="concentration" type="number" value="0"></label>
+</div><p class="note">Заполнен вымышленный профиль. Исходный SCr считается известным за предыдущие 24 часа. Диурез и заместительная почечная терапия в этом прототипе не моделируются.</p></section>
+<section class="card"><div class="label">Обученная модель</div><h2>CatBoost · динамика SCr</h2><div id="model-info" class="model">Загрузка сведений…</div><p class="note">LLM управляет вызовами. Численные значения рассчитывают CatBoost и зарегистрированные инструменты.</p></section></aside>
+<div class="stack"><section class="card"><div class="label">Запрос оркестратору</div><h2>Какой сценарий проверить?</h2><textarea id="request">Симулируй ванкомицин 1000 мг каждые 12 часов, длительность инфузии 2 часа.</textarea><div class="examples"><button class="secondary" id="compare">Сравнить два режима</button><button class="secondary" id="missing">Проверить уточнение запроса</button></div><div class="controls"><label>Горизонт, ч<input id="hours" type="number" min="1" max="48" value="48"></label><label>Траекторий<input id="trajectories" type="number" min="1" max="1000" value="100"></label><label>Seed<input id="seed" type="number" value="42"></label><button id="run">Запустить симуляцию →</button></div><div id="status" class="status" role="status" aria-live="polite"></div></section>
+<section class="card"><div class="topline"><div><div class="label">Результат эксперимента</div><h2>Динамика и неопределённость</h2></div><button id="download" class="secondary hidden">Скачать JSON</button></div><div class="notice">Не используется для назначения дозы. Формулы PK и сердца демонстрационные; клиническая проверка не проведена.</div>
+<div id="empty" class="empty"><svg viewBox="0 0 100 55" fill="none"><path d="M3 40h15l10-25 18 33 15-26 12 12h24" stroke="#8ab7b8" stroke-width="2"/></svg><div>Здесь появятся траектории после выполнения запроса.</div></div>
+<div id="results" class="hidden"><div id="metrics" class="metrics"></div><div id="legend" class="legend"></div><div id="charts" class="charts"></div><p class="note">Полоса: 10–90% симулированных значений. До 24-го часа AUC показывает интеграл только с начала сценария.</p><h2>Отчёт</h2><div id="report" class="report"></div></div><details id="plan-details" class="hidden"><summary>Проверить план оркестратора</summary><pre id="plan"></pre></details></section></div></div>
+<footer>Локальное приложение. Источник обучения и метрики указаны слева. Разница между сценариями не доказывает причинный эффект препарата.</footer></main>
+<script>
+const $=id=>document.getElementById(id);let last=null;const colors=['#087f81','#b46935'];
+$('compare').onclick=()=>{$('request').value='Сравни два режима ванкомицина: 1000 мг каждые 12 часов и 1500 мг каждые 12 часов. Для обоих длительность инфузии 2 часа.'};
+$('missing').onclick=()=>{$('request').value='Симулируй введение ванкомицина.'};
+fetch('/api/model').then(r=>r.json()).then(m=>{const e=$('model-info');const a=document.createElement('strong');a.textContent=m.source.kind==='synthetic'?'Обучение на синтетических данных':m.source.kind;e.appendChild(document.createElement('br'));e.replaceChildren(a);for(const text of [`Пациенты train / validation / test: ${Object.values(m.metrics.patients).join(' / ')}`,`MAE на test: ${m.metrics.mae_mg_dl.toFixed(4)} мг/дл`,`Baseline без изменения SCr: ${m.metrics.persistence_mae_mg_dl.toFixed(4)} мг/дл`,`Покрытие 80% интервала: ${(100*m.metrics.coverage80).toFixed(1)}%`,`Эти метрики относятся к источнику обучения, не к клинической применимости.`]){let p=document.createElement('p');p.textContent=text;e.appendChild(p)}}).catch(()=>{$('model-info').textContent='Не удалось получить сведения о модели'});
+function chart(field,title,series,xmax){let section=document.createElement('div');section.className='chart';let heading=document.createElement('h3');heading.textContent=title;section.appendChild(heading);let all=series.flatMap(s=>s.result.curves[field].low.concat(s.result.curves[field].high));let lo=Math.min(...all),hi=Math.max(...all);const pad=Math.max((hi-lo)*.12,.02);lo-=pad;hi+=pad;const x=t=>50+305*t/xmax,y=v=>16+150*(hi-v)/(hi-lo);let svg='<svg viewBox="0 0 380 205" role="img">';for(let i=0;i<4;i++){const v=lo+(hi-lo)*i/3;svg+=`<line x1="50" y1="${y(v)}" x2="355" y2="${y(v)}" stroke="#e2ebeb"/><text x="44" y="${y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`}
+svg += '<g class="chart-series">';
+series.forEach((s,i)=>{let c=s.result.curves[field],ts=s.result.hours;const points=vals=>vals.map((v,j)=>`${x(ts[j])},${y(v)}`).join(' ');let polygon=points(c.low)+' '+c.high.map((v,j)=>`${x(ts[j])},${y(v)}`).reverse().join(' ');svg+=`<polygon points="${polygon}" fill="${colors[i]}" opacity=".13"/><polyline points="${points(c.median)}" fill="none" stroke="${colors[i]}" stroke-width="2"/>`});
+svg += '</g>';
+svg+=`<text x="50" y="190">0 ч</text><text x="355" y="190" text-anchor="end">${xmax} ч</text></svg>`;section.insertAdjacentHTML('beforeend',svg);return section}
+const chartFields = [['creatinine','Креатинин · мг/дл'],['concentration','Ванкомицин · мг/л'],['auc24','AUC за окно до 24 ч · мг·ч/л'],['pressure','Среднее давление · мм рт. ст.']];
+function drawResults(series, hours) {
+  $('charts').replaceChildren(...chartFields.map(([key, title]) => chart(key, title, series, hours)));
+  $('legend').replaceChildren(...series.map((item, i) => {
+    const label = document.createElement('span');
+    label.style.color = colors[i];
+    label.textContent = `● ${item.arguments.dose} мг / ${item.arguments.interval} ч`;
+    return label;
+  }));
+}
+function resetResults() {
+  last = null;
+  for (const id of ['download','plan-details','results']) $(id).classList.add('hidden');
+  for (const id of ['report','metrics','charts','legend']) $(id).replaceChildren();
+  $('empty').classList.remove('hidden');
+}
+async function readRun(response) {
+  if (!response.headers.get('content-type')?.includes('application/x-ndjson')) return response.json();
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const series = [];
+  let buffer = '';
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) throw Error('Поток прервался до получения итогового отчёта.');
+      buffer += value;
+      let end;
+      while ((end = buffer.indexOf('\n')) !== -1) {
+        const event = JSON.parse(buffer.slice(0, end));
+        buffer = buffer.slice(end + 1);
+        if (event.type === 'error') throw Error(event.message);
+        if (event.type === 'result') return event.result;
+        if (event.type !== 'progress') throw Error('Неизвестный формат ответа.');
+        series[event.scenario] = event;
+        const counts = event.result.counts;
+        $('empty').classList.add('hidden');
+        $('results').classList.remove('hidden');
+        drawResults(series, event.hours);
+        $('status').textContent = `Предварительные данные · сценарий ${event.scenario + 1} · рассчитано до ${event.result.hours.at(-1)} ч · на этом часу ${counts.at(-1)} из ${event.trajectories} траекторий`;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+$('run').onclick=async()=>{const button=$('run');button.disabled=true;resetResults();$('status').textContent='Оркестратор обрабатывает запрос…';try{const patient={};for(const k of ['age','weight','creatinine','baseline','pressure','pulse','concentration'])patient[k]=Number($(k).value);patient.sex=$('sex').value;const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/x-ndjson'},body:JSON.stringify({request:$('request').value,patient,hours:Number($('hours').value),trajectories:Number($('trajectories').value),seed:Number($('seed').value)})});if(!r.ok){const err=await r.json();throw Error(typeof err.detail==='string'?err.detail:JSON.stringify(err.detail))}
+const result = await readRun(r);last=result;$('plan').textContent=JSON.stringify(result.plan,null,2);$('plan-details').classList.remove('hidden');$('download').classList.remove('hidden');$('status').textContent=result.plan.status==='execute'?`Готово · ${result.elapsed_seconds.toFixed(1)} с · ${result.results.length} сценария`:result.plan.message;$('results').classList.toggle('hidden',result.plan.status!=='execute');$('empty').classList.toggle('hidden',result.plan.status==='execute');if(result.plan.status!=='execute')return;$('metrics').replaceChildren();for(const [v,label] of [[String(result.trajectories),'траекторий на сценарий'],[String(result.hours)+' ч','горизонт'],[String(result.results.length),'режимов введения']]){const d=document.createElement('div');d.className='metric';const b=document.createElement('b');b.textContent=v;const s=document.createElement('span');s.textContent=label;d.append(b,s);$('metrics').append(d)}drawResults(result.results, result.hours);
+const report = $('report');
+report.replaceChildren();
+for (const paragraph of result.report.split('\n\n')) {
+  const line = document.createElement('p');
+  if (paragraph.startsWith('Вывод. ')) {
+    const emphasis = document.createElement('strong');
+    emphasis.textContent = paragraph;
+    line.append(emphasis);
+  } else {
+    line.textContent = paragraph;
+  }
+  report.append(line);
+}}catch(e){$('status').textContent='Ошибка: '+e.message}finally{button.disabled=false}};
+$('download').onclick=()=>{if(!last)return;let a=document.createElement('a');let u=URL.createObjectURL(new Blob([JSON.stringify(last,null,2)],{type:'application/json'}));a.href=u;a.download='kidney-'+last.id+'.json';a.click();URL.revokeObjectURL(u)};
+</script></body></html>
