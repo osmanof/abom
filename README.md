@@ -39,7 +39,7 @@ ollama pull qwen2.5:0.5b
 .venv/bin/python -m mas_sim --provider ollama --model qwen2.5:0.5b \
   --runs 3 --steps 3 --parallel 3 --llm-parallel 1 --rpm 600 \
   --agent-timeout 240 --output reports/my-ollama
-```
+``` 
 
 Если Ollama уже запущена, второй сервер не требуется. Проверенная модель имеет размер около 397 МБ на диске; оперативная память сервера измеряется отдельно. Маленькая модель подходит для проверки протокола и может плохо следовать смыслу инструкций даже при правильном JSON.
 
