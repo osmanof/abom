@@ -1,6 +1,7 @@
 """Fixed-time simulation of trusted agents, with replayable random generators."""
 import asyncio
 from dataclasses import asdict
+from functools import partial
 import hashlib
 import random
 from .state import State, Value
@@ -26,7 +27,7 @@ class BaseMAS:
                 self.writers[key]=a.name
         self.store, self.runtime = store, runtime or {}
 
-    async def run(self, run_id, state, steps, dt=1., seed=0, resume=False):
+    async def run(self, run_id, state, steps, dt=1., seed=0, resume=False, *, on_step=None):
         if not isinstance(run_id,str) or not run_id or len(run_id)>200:
             raise ValueError('Invalid run id')
         if type(steps) is not int or steps<1 or type(seed) is not int or not 0<dt<float('inf'):
@@ -75,19 +76,23 @@ class BaseMAS:
                         self.store.checkpoint(run_id,index+1,state.dump(),{'random':{k:v.getstate() for k,v in generators.items()}},
                                               {u.agent:{k:asdict(v) for k,v in u.values.items()} for u in changes},0,0,
                                               'horizon' if index+1==steps else None)
+                    if on_step is not None:
+                        on_step(index + 1, state)
                 return state
             except BaseException as exc:
                 if self.store:self.store.status(run_id,'cancelled' if isinstance(exc,asyncio.CancelledError) else 'failed',type(exc).__name__+': '+str(exc))
                 raise
 
-    async def run_many(self, jobs, steps, dt=1., seed=0, parallel=4, seeds=None):
+    async def run_many(self, jobs, steps, dt=1., seed=0, parallel=4, seeds=None, *, on_step=None):
         if type(parallel) is not int or parallel<1 or len({n for n,s in jobs})!=len(jobs):
             raise ValueError('Positive parallel and unique run names required')
         results=[None]*len(jobs)
         pending=iter(enumerate(jobs))
         async def worker():
             for i,(name,state) in pending:
-                results[i]=await self.run(name,state,steps,dt,seeds[name] if seeds is not None else seed_for(seed,name))
+                options = {'on_step': partial(on_step, i)} if on_step is not None else {}
+                results[i]=await self.run(name,state,steps,dt,seeds[name] if seeds is not None else seed_for(seed,name),
+                                          **options)
         async with asyncio.TaskGroup() as group:
             for _ in range(min(parallel,len(jobs))):group.create_task(worker())
         return results

@@ -1,9 +1,12 @@
+import json
 import math
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import AsyncMock, patch
 
+from fastapi.testclient import TestClient
 from jsonschema import validate
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -11,6 +14,7 @@ from mcp.client.stdio import stdio_client
 from kidney_app.app import PLAN
 from kidney_app.clinical import Treatment, drug_step, pk_step
 from kidney_app.request import plan_request, validate_plan
+from kidney_app.server import create_server
 
 
 COMPARISON = (
@@ -121,6 +125,31 @@ class ScenarioTimingTests(unittest.TestCase):
         self.assertTrue(math.isclose(20 * calculated[0] + 2 * calculated[1], 15))
 
 
+class ScenarioWebTests(unittest.TestCase):
+    def test_quick_mode_skips_llm_and_preserves_simulation(self):
+        model = Path(__file__).resolve().parents[1] / 'models' / 'demo'
+        body = {'request': COMPARISON, 'patient': {}, 'hours': 3, 'trajectories': 2}
+        with tempfile.TemporaryDirectory() as output, patch('kidney_app.app.Gateway') as gateway:
+            gateway.return_value.complete = AsyncMock(return_value=plan_request(COMPARISON))
+            gateway.return_value.close = AsyncMock()
+            with TestClient(create_server(model, output)) as client:
+                stream = client.post('/api/run/stream', json={**body, 'use_llm': False})
+                stream.raise_for_status()
+                first, *_, final = map(json.loads, stream.text.splitlines())
+                self.assertEqual(first['type'], 'progress')
+                self.assertEqual(final['type'], 'result')
+                fast = final['result']
+                self.assertEqual(fast['provider'], 'rules')
+                self.assertIsNone(fast['llm'])
+                gateway.assert_not_called()
+
+                ordinary = client.post('/api/run', json=body)
+                ordinary.raise_for_status()
+                self.assertEqual(ordinary.json()['llm'], 'qwen3.5:4b')
+                gateway.return_value.complete.assert_awaited_once()
+                self.assertEqual(fast['results'], ordinary.json()['results'])
+
+
 class ScenarioMcpTests(unittest.IsolatedAsyncioTestCase):
     async def test_stdio_tool_executes_scenarios(self):
         model = Path(__file__).resolve().parents[1] / 'models' / 'demo'
@@ -143,3 +172,19 @@ class ScenarioMcpTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(len(result['results']), len(result['plan']['calls']))
                         self.assertEqual(result['results'][0]['result']['hours'][-1], 8)
                         self.assertTrue((Path(output) / result['id'] / 'runs.sqlite').is_file())
+                        summary = result['interpretation']
+                        first = summary['scenarios'][0]
+                        if request == COMPARISON:
+                            comparison = summary['comparison']
+                            self.assertEqual(comparison['changed_parameters'], ['dose'])
+                            self.assertGreater(comparison['end_median_delta']['auc24'], 0)
+                            second = summary['scenarios'][1]
+                            self.assertAlmostEqual(
+                                comparison['aki_percentage_point_delta'],
+                                100 * (second['aki_fraction'] - first['aki_fraction']),
+                            )
+                        else:
+                            self.assertIsNone(summary['comparison'])
+                            self.assertEqual(first['regimen']['start'], 3.5)
+                            self.assertEqual(first['regimen']['count'], 3)
+                            self.assertEqual(first['regimen']['initial_duration'], .5)

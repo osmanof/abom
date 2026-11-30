@@ -67,6 +67,16 @@ class TrainingTests(unittest.TestCase):
         a=asyncio.run(run());b=asyncio.run(run());self.assertEqual(a,b)
         self.assertEqual(a['hours'][-1],26)
         self.assertTrue(all(v>=0 for v in a['curves']['concentration']['low']))
+    def test_progress_starts_before_first_trajectory_finishes(self):
+        model = KidneyModel(self.root/'model')
+        progress = []
+        result = asyncio.run(simulate(model, Patient(), Treatment(1000, 12, 2), 8, 4, 42,
+                                      on_progress=progress.append))
+        self.assertEqual(progress[0]['completed'], 0)
+        self.assertEqual(progress[0]['result']['hours'], [0, 1])
+        self.assertEqual(progress[-1]['completed'], 4)
+        self.assertEqual(progress[-1]['result']['hours'], result['hours'])
+        self.assertEqual(progress[-1]['result']['curves'], result['curves'])
     def test_model_tamper_rejected(self):
         import shutil
         path=self.root/'tampered';shutil.copytree(self.root/'model',path)

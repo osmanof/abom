@@ -52,6 +52,15 @@ class Treatment:
         if self.count is not None and (self.interval is None or type(self.count) is not int or self.count < 1):
             raise ValueError('Count must be a positive integer for a repeating schedule')
 
+    @property
+    def scheduled_start(self):
+        if self.start is not None:
+            return self.start
+        return self.interval if self.initial_dose is not None else 0
+
+    @property
+    def effective_initial_duration(self):
+        return self.initial_duration or self.duration
 
 
 def creatinine_to_mg_dl(value, unit):
@@ -106,12 +115,10 @@ def drug_step(concentration, cl, volume, start, dt, treatment):
         raise ValueError('Too many infusion boundaries within one simulation step')
 
     times = {start, end}
-    scheduled_start = treatment.start
-    if scheduled_start is None:
-        scheduled_start = interval if treatment.initial_dose is not None else 0
+    scheduled_start = treatment.scheduled_start
     initial_start = scheduled_start if interval is None else 0
     initial_dose = treatment.dose if interval is None else treatment.initial_dose
-    initial_duration = treatment.initial_duration or duration
+    initial_duration = treatment.effective_initial_duration
     initial_end = initial_start + initial_duration
     if initial_dose is not None:
         times.update(edge for edge in (initial_start, initial_end) if start < edge < end)
