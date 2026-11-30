@@ -110,7 +110,7 @@ class RequestTests(unittest.TestCase):
         from kidney_app.request import validate_plan
         text='Ванкомицин 1 г каждые 12 часов, инфузия 120 минут.'
         self.assertEqual(validate_plan(self.plan(),text,{})['status'],'execute')
-        self.assertEqual(validate_plan(self.plan(1500),text,{})['status'],'reject')
+        self.assertEqual(validate_plan(self.plan(1500),text,{})['calls'][0]['arguments']['dose'],1000)
     def test_prescription_rejected(self):
         from kidney_app.request import validate_plan
         self.assertEqual(validate_plan(self.plan(),'Подбери оптимальную дозу ванкомицина 1000 мг каждые 12 часов, инфузия 2 часа.',{})['status'],'reject')

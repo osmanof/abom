@@ -1,6 +1,6 @@
 param(
     [ValidateSet('rules', 'ollama', 'deepseek')]
-    [string]$Provider = 'rules',
+    [string]$Provider = 'ollama',
     [int]$Port = 8765
 )
 

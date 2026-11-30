@@ -147,7 +147,7 @@ $('compare').onclick=()=>{$('request').value='Сравни два режима �
 $('missing').onclick=()=>{$('request').value='Симулируй введение ванкомицина.'};
 fetch('/api/model').then(r=>r.json()).then(m=>{
   if(m.orchestrator_model){
-    $('parser').add(new Option(`Через ${m.orchestrator_model}`,'llm'));
+    $('parser').add(new Option(`Через ${m.orchestrator_model}`,'llm',true,true));
     $('parser-options').hidden=false;
   }
   const e=$('model-info');const a=document.createElement('strong');a.textContent=m.source.kind==='synthetic'?'Обучение на синтетических данных':m.source.kind;e.appendChild(document.createElement('br'));e.replaceChildren(a);for(const text of [`Пациенты train / validation / test: ${Object.values(m.metrics.patients).join(' / ')}`,`MAE на test: ${m.metrics.mae_mg_dl.toFixed(4)} мг/дл`,`Baseline без изменения SCr: ${m.metrics.persistence_mae_mg_dl.toFixed(4)} мг/дл`,`Покрытие 80% интервала: ${(100*m.metrics.coverage80).toFixed(1)}%`,`Эти метрики относятся к источнику обучения, не к клинической применимости.`]){let p=document.createElement('p');p.textContent=text;e.appendChild(p)}}).catch(()=>{$('model-info').textContent='Не удалось получить сведения о модели'});
@@ -244,7 +244,7 @@ $('run').onclick=async()=>{
     $('plan-details').classList.remove('hidden');
     $('download').classList.remove('hidden');
     const executed=result.plan.status==='execute';
-    const parser=result.llm||'разбор по правилам';
+    const parser=result.llm||(result.plan_source==='rules_fallback'?'резервный разбор по правилам':'разбор по правилам');
     $('status').textContent=executed?`Готово · ${number(result.elapsed_seconds,1)} с · ${parser}`:result.plan.message;
     $('results').classList.toggle('hidden',!executed);
     $('empty').classList.toggle('hidden',executed);

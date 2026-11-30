@@ -18,7 +18,7 @@ def main():
     t=sub.add_parser('train');t.add_argument('--data',required=True);t.add_argument('--output',default='models/demo');t.add_argument('--iterations',type=int,default=250)
     for name in ['run','serve','simulate','mcp']:
         r=sub.add_parser(name);r.add_argument('--model',default='models/demo');r.add_argument('--output',default='runs')
-        if name in ('run','serve'):
+        if name in ('run','serve','mcp'):
             r.add_argument('--llm',default='qwen3.5:4b')
             r.add_argument('--provider',choices=['rules','ollama','deepseek'],default='ollama')
         if name=='serve':r.add_argument('--port',type=int,default=8765)
@@ -43,7 +43,7 @@ def main():
         elif args.command=='train':result=train(args.data,args.output,args.iterations)
         elif args.command=='mcp':
             from .mcp_server import create_mcp_server
-            create_mcp_server(args.model,args.output).run(transport='stdio')
+            create_mcp_server(args.model,args.output,args.provider,args.llm).run(transport='stdio')
             return
         elif args.command=='serve':
             import uvicorn
