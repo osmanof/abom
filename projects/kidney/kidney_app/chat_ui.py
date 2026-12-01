@@ -11,6 +11,7 @@ from nicegui import run, ui
 
 from .clinical import Patient, Treatment
 from .model import KidneyModel
+from .reporting import write_report
 from .simulation import simulate
 
 LOGGER = logging.getLogger(__name__)
@@ -19,7 +20,15 @@ LOGGER = logging.getLogger(__name__)
 def calculate(model_dir, patient, treatment, hours, trajectories):
     model = KidneyModel(model_dir)
     result = asyncio.run(simulate(model, patient, treatment, hours, trajectories, 42))
-    result.update(patient=asdict(patient), treatment=asdict(treatment), model_source=model.info['source'])
+    regimen = asdict(treatment)
+    source = model.info['source']
+    report = write_report({
+        'plan': {'status': 'execute'},
+        'hours': hours,
+        'model_source': source,
+        'results': [{'arguments': regimen, 'result': result}],
+    })
+    result.update(patient=asdict(patient), treatment=regimen, model_source=source, report=report)
     return result
 
 
@@ -122,7 +131,13 @@ def register_page(model_dir):
                             ui.label(title).classes('chart-heading')
                             ui.label('Медиана и 10–90% симуляций').classes('chart-note')
                             ui.echart(chart_options(result, field, unit)).style('height:240px;width:100%')
-                ui.label('Модель обучена на синтетических данных. Клиническая валидация отсутствует. Доля SCr-KDIGO включает сохранение исходного ОПП.').classes('source-note')
+                with ui.column().classes('w-full gap-2'):
+                    ui.label('Текстовый отчёт').classes('text-base font-semibold')
+                    for paragraph in result['report'].split('\n\n'):
+                        line = ui.label(paragraph).classes('summary')
+                        if paragraph.startswith('Вывод. '):
+                            line.classes('font-semibold')
+                ui.label('Клиническая валидация отсутствует. Доля SCr-KDIGO включает сохранение исходного ОПП.').classes('source-note')
                 ui.button('Скачать результат', icon='download', on_click=lambda: ui.download.content(json.dumps(result, ensure_ascii=False, indent=2), 'simulation.json')).props('flat no-caps color=dark size=sm')
 
         @ui.refreshable
