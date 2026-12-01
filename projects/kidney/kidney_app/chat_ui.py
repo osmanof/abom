@@ -3,12 +3,15 @@ import argparse
 import asyncio
 import json
 import logging
+import math
+import os
 import time
 from dataclasses import asdict
 from pathlib import Path
 
 from nicegui import run, ui
 
+from .chat_model import OllamaError, SIMULATION_SKILL, extract_form, ollama_message, simulation_description
 from .clinical import Patient, Treatment
 from .model import KidneyModel
 from .reporting import write_report
@@ -101,12 +104,12 @@ body { color: #242424; background: #fff; font-family: -apple-system, BlinkMacSys
 '''
 
 
-def register_page(model_dir):
+def register_page(model_dir, llm):
     @ui.page('/')
     def index():
         ui.add_css(CSS)
         ui.colors(primary='#52525d', dark='#29292f')
-        chats = [{'title': 'Новый диалог', 'items': []}]
+        chats = [{'title': 'Новый диалог', 'items': [], 'messages': []}]
         active = chats[0]
         busy = False
 
@@ -153,7 +156,7 @@ def register_page(model_dir):
                 with ui.element('div').classes('welcome'):
                     ui.html('<h1>Чем могу помочь?</h1>', sanitize=True)
             for item in active['items']:
-                if item['kind'] == 'user':
+                if item['kind'] in ('user', 'prompt'):
                     ui.label(item['text']).classes('user-message')
                 elif item['kind'] == 'result':
                     render_result(item['data'])
@@ -163,13 +166,15 @@ def register_page(model_dir):
                         ui.label('Проверьте параметры и повторите запуск через +.').classes('text-sm')
                         with ui.expansion('Подробности').classes('w-full text-sm'):
                             ui.label(item['text']).classes('whitespace-pre-wrap break-all')
+                elif item['kind'] == 'chat_error':
+                    ui.label(item['text']).classes('error-card')
                 else:
-                    ui.label(item['text']).classes('summary')
+                    ui.label(item['text']).classes('summary whitespace-pre-wrap')
 
         def select_chat(chat):
             nonlocal active
             if busy:
-                ui.notify('Дождитесь завершения расчёта')
+                ui.notify('Дождитесь завершения текущего запроса')
                 return
             active = chat
             feed.refresh()
@@ -177,25 +182,93 @@ def register_page(model_dir):
 
         def new_chat():
             if busy:
-                ui.notify('Дождитесь завершения расчёта')
+                ui.notify('Дождитесь завершения текущего запроса')
                 return
             chat = next((item for item in chats if not item['items']), None)
             if chat is None:
-                chat = {'title': 'Новый диалог', 'items': []}
+                chat = {'title': 'Новый диалог', 'items': [], 'messages': []}
                 chats.insert(0, chat)
             select_chat(chat)
             history.refresh()
 
-        def send():
-            if busy or not (text.value or '').strip():
+        async def send():
+            nonlocal busy
+            prompt = (text.value or '').strip()
+            if busy or not prompt:
                 return
-            active['items'].append({'kind': 'user', 'text': text.value.strip()})
-            active['items'].append({'kind': 'text', 'text': 'Выберите «Симуляция ванкомицина» через + и заполните параметры расчёта.'})
+            busy = True
+            messages = [{'role': 'system', 'content': (
+                'Ты помощник проекта ABOM. Отвечай на языке пользователя. '
+                'Когда пользователь просит выполнить симуляцию заданного режима, вызови инструмент расчёта. '
+                'На обычный вопрос ответь текстом. Если не хватает параметров режима, задай уточняющий вопрос. '
+                'Не утверждай, что расчёт выполнен, пока не получен результат. '
+                'Не назначай лечение и не рекомендуй дозы конкретному пациенту.'
+            )}, *active['messages'], {'role': 'user', 'content': prompt}]
+            active['items'].append({'kind': 'prompt', 'text': prompt})
             if active['title'] == 'Новый диалог':
-                active['title'] = text.value.strip()[:35]
+                active['title'] = prompt[:35]
             text.value = ''
+            plus.disable()
+            send_button.disable()
             feed.refresh()
             history.refresh()
+            status_text.set_text('Ожидаем ответ Ollama…')
+            status.set_visibility(True)
+            try:
+                answer, calls = await ollama_message(llm, messages, tools=[SIMULATION_SKILL])
+                if calls:
+                    result = await run_chat_simulation(calls, messages)
+                    active['items'].append({'kind': 'result', 'data': result})
+                    answer = result['report']
+                else:
+                    active['items'].append({'kind': 'assistant', 'text': answer})
+                active['messages'] = [*messages[1:], {'role': 'assistant', 'content': answer}]
+            except ValueError as exc:
+                answer = str(exc)
+                active['items'].append({'kind': 'assistant', 'text': answer})
+                active['messages'] = [*messages[1:], {'role': 'assistant', 'content': answer}]
+            except OllamaError as exc:
+                active['items'].append({'kind': 'chat_error', 'text': str(exc)})
+                if not text.value:
+                    text.value = prompt
+            except Exception as exc:
+                LOGGER.exception('Chat simulation failed')
+                active['items'].append({'kind': 'error', 'text': f'{type(exc).__name__}: {exc}'})
+            finally:
+                finish_request()
+                feed.refresh()
+
+        async def run_chat_simulation(calls, messages):
+            scenario = simulation_description(calls, messages)
+            status_text.set_text('Разбираем параметры симуляции…')
+            values, notice = await extract_form(llm, scenario)
+            if notice:
+                raise ValueError(notice)
+            dose_value = values.pop('dose')
+            interval_value = values.pop('interval')
+            duration_value = values.pop('duration')
+            horizon = int(values.pop('hours', 24))
+            count = int(values.pop('trajectories', 100))
+            if not 1 <= horizon <= 48 or not 1 <= count <= 1000:
+                raise ValueError('Горизонт от 1 до 48 часов, число траекторий от 1 до 1000.')
+            try:
+                patient = Patient(**values)
+                treatment = Treatment(dose_value, interval_value, duration_value)
+            except ValueError as exc:
+                raise ValueError(f'Проверьте параметры пациента и режима. {exc}') from exc
+            status_text.set_text('Расчёт выполняется…')
+            result = await run.io_bound(calculate, model_dir, patient, treatment, horizon, count)
+            if len(values) < len(result['patient']):
+                result['report'] = ('Для незаданных полей пациента использован демонстрационный профиль.\n\n'
+                                    + result['report'])
+            return result
+
+        def finish_request():
+            nonlocal busy
+            busy = False
+            status.set_visibility(False)
+            plus.enable()
+            send_button.set_enabled(bool((text.value or '').strip()))
 
         with ui.element('div').classes('shell') as shell:
             with ui.element('aside').classes('side'):
@@ -221,16 +294,21 @@ def register_page(model_dir):
                         with ui.element('div').classes('composer-tools'):
                             with ui.button(icon='add').props('flat round dense aria-label="Выбрать скилл"').classes('plus-button') as plus:
                                 with ui.menu().props('anchor="top left" self="bottom left"').classes('rounded-xl p-1'):
-                                    ui.menu_item('Симуляция ванкомицина', on_click=lambda: dialog.open())
+                                    ui.menu_item('Симуляция ванкомицина', on_click=lambda: open_form(False))
+                                    ui.menu_item('Заполнить из текста', on_click=lambda: open_form(True))
                             send_button = ui.button(icon='arrow_upward', on_click=send).props('unelevated dense aria-label="Отправить"').classes('send-button')
                     send_button.bind_enabled_from(text, 'value', backward=lambda value: bool((value or '').strip()) and not busy)
-                    text.on('keydown.enter', send, js_handler='(e) => { if (!e.shiftKey) { e.preventDefault(); emit(e); } }')
+                    text.on('keydown.enter', send, js_handler='(e) => { if (!e.shiftKey && !e.isComposing) { e.preventDefault(); emit(); } }')
 
         fields = {}
         with ui.dialog() as dialog, ui.card().classes('form-card'):
             with ui.row().classes('w-full items-center justify-between'):
                 ui.label('Симуляция ванкомицина').classes('form-heading')
                 ui.button(icon='close', on_click=dialog.close).props('flat round dense color=grey aria-label="Закрыть"')
+            with ui.column().classes('w-full gap-2') as autofill_section:
+                description = ui.textarea('Описание сценария').props('outlined autogrow maxlength=4000').classes('w-full')
+                fill_button = ui.button('Заполнить форму', on_click=lambda: fill_form()).props('outline no-caps color=dark')
+                fill_notice = ui.label().classes('summary').props('aria-live=polite')
             ui.label('Пациент').classes('section-label')
             with ui.element('div').classes('form-grid'):
                 for key, label, default, low, high in [
@@ -252,7 +330,55 @@ def register_page(model_dir):
             error.set_visibility(False)
             with ui.row().classes('w-full justify-end gap-3'):
                 ui.button('Отмена', on_click=dialog.close).props('flat no-caps color=dark')
-                ui.button('Рассчитать', on_click=lambda: submit()).props('unelevated no-caps color=dark').classes('rounded-lg')
+                calculate_button = ui.button('Рассчитать', on_click=lambda: submit()).props('unelevated no-caps color=dark').classes('rounded-lg')
+
+        numbers = {**fields, 'dose': dose, 'interval': interval, 'duration': duration,
+                   'hours': hours, 'trajectories': trajectories}
+
+        def open_form(autofill):
+            error.set_visibility(False)
+            autofill_section.set_visibility(autofill)
+            if autofill:
+                description.value = (text.value or '').strip()
+                fill_notice.set_text('')
+            dialog.open()
+
+        async def fill_form():
+            nonlocal busy
+            scenario = (description.value or '').strip()
+            if busy:
+                return
+            if not 1 <= len(scenario) <= 4000:
+                fill_notice.set_text('Введите описание длиной от 1 до 4000 символов.')
+                return
+            busy = True
+            fill_button.disable()
+            calculate_button.disable()
+            plus.disable()
+            send_button.disable()
+            fill_notice.set_text('Разбираем описание…')
+            try:
+                values, notice = await extract_form(llm, scenario)
+                applied = 0
+                invalid = []
+                for key, value in values.items():
+                    if key == 'sex':
+                        sex.value = value
+                    else:
+                        field = numbers[key]
+                        if not math.isfinite(value) or not field.min <= value <= field.max:
+                            invalid.append(field.label)
+                            continue
+                        field.value = value
+                    applied += 1
+                status_message = f'Заполнено полей: {applied}. Проверьте данные.' if applied else 'Поля не заполнены.'
+                if invalid:
+                    status_message += ' Вне диапазона: ' + ', '.join(invalid) + '.'
+                fill_notice.set_text(' '.join(filter(None, (status_message, notice))))
+            finally:
+                fill_button.enable()
+                calculate_button.enable()
+                finish_request()
 
         async def submit():
             nonlocal busy
@@ -293,10 +419,7 @@ def register_page(model_dir):
                 active['items'].append({'kind': 'error', 'text': f'{type(exc).__name__}: {exc}'})
             finally:
                 timer.cancel()
-                busy = False
-                status.set_visibility(False)
-                plus.enable()
-                send_button.set_enabled(bool((text.value or '').strip()))
+                finish_request()
                 feed.refresh()
 
 
@@ -304,8 +427,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8766)
     parser.add_argument('--model', type=Path, default=Path(__file__).resolve().parents[1] / 'models' / 'demo')
+    parser.add_argument('--llm', default=os.environ.get('ABOM_OLLAMA_MODEL', 'qwen3.5:4b'))
     args = parser.parse_args()
-    register_page(args.model)
+    register_page(args.model, args.llm)
     ui.run(host='127.0.0.1', port=args.port, title='ABOM', reload=False, show=False)
 
 
